@@ -24,6 +24,19 @@ const volumeWhite = { hex: 0xFFFFFF, rgb: { r: 255, g: 255, b: 255 } };
 const volumeCyan = { hex: 0x00EEff, rgb: { r: 0, g: 238, b: 255 } };
 const volumePink = { hex: 0xDA68C5, rgb: { r: 218, g: 104, b: 197 } };
 
+function hoverSubject() {
+    return window.virtual_office.effectHover || window.virtual_office.hovered;
+}
+
+function viewingBlog() {
+    if ( window.virtual_office.effectHoverRelease == 'arrive' ) {
+        return false;
+    }
+
+    const selected = window.virtual_office.selected;
+    return !window.virtual_office.moving && selected && ( selected.name == 'corkBoard' || selected.name == 'polaroid' );
+}
+
 function fadeVolume( volume, isHovered, active, idle, hoverOpacity ) {
     if ( !volume ) return;
 
@@ -62,26 +75,57 @@ function fadeVolume( volume, isHovered, active, idle, hoverOpacity ) {
 function updateBlog( ) {
     return {
         update: ( currentTime ) => {
-            if (
-                window.virtual_office.hovered &&
-                window.virtual_office.scene_objects.blog_sign &&
-                window.virtual_office.scene_objects.cat &&
-                window.virtual_office.scene_objects.polaroids && window.virtual_office.scene_objects.polaroids.length == 14
-            ) {
-                if ( window.virtual_office.hovered.name == 'cat' ) {
-                    if ( window.virtual_office.hovered.material.emissiveIntensity < 0.25 ) {
-                        window.virtual_office.hovered.material.emissiveIntensity += 0.25 / 15;
+            const subject = hoverSubject();
+            const catMesh = window.virtual_office.scene_objects.cat && ( window.virtual_office.scene_objects.cat.getObjectByName( 'cat' ) || window.virtual_office.scene_objects.cat.children[ 0 ] );
+
+            if ( catMesh && catMesh.material ) {
+                if ( subject && subject.name == 'cat' ) {
+                    if ( catMesh.material.emissiveIntensity < 0.25 ) {
+                        catMesh.material.emissiveIntensity += 0.25 / 15;
                     }
+                }
+                else if ( catMesh.material.emissiveIntensity > 0.01 ) {
+                    catMesh.material.emissiveIntensity -= 0.5 / 30;
                 }
                 else {
-                    if ( window.virtual_office.scene_objects.cat.children[0].material.emissiveIntensity > 0.01 ) {
-                        window.virtual_office.scene_objects.cat.children[0].material.emissiveIntensity -= 0.5 / 30;
-                    }
-                    else {
-                        window.virtual_office.scene_objects.cat.children[0].material.emissiveIntensity = 0;
-                    }
+                    catMesh.material.emissiveIntensity = 0;
                 }
-                
+            }
+
+            if ( window.virtual_office.scene_objects.blog_sign ) {
+                const blogHovered = !viewingBlog() && subject && (
+                    subject.name == 'blog_sign'
+                    || subject.name == 'corkboardMesh'
+                    || subject.name == 'corkBoard'
+                    || ( subject.parent && subject.parent.name == 'corkboardMesh' )
+                );
+
+                if ( blogHovered ) {
+
+                    // Update emissive color to white.
+                    interpolateRgbProperty( window.virtual_office.scene_objects.blog_sign.material.emissive, 0xFFFFFF, { r: 255, g: 255, b: 255 } );
+
+                    // Drop emissive intensity to half for the super bright white.
+                    window.virtual_office.scene_objects.blog_sign.material.emissiveIntensity = interpolateFloatProperty( window.virtual_office.scene_objects.blog_sign.material.emissiveIntensity, 0.5 );
+                }
+                else {
+                    // Return to original color.
+                    interpolateRgbProperty( window.virtual_office.scene_objects.blog_sign.material.emissive, 0xDA68C5, { r: 218, g: 104, b: 197 } );
+
+                    let targetEmissiveIntensity = Math.min( Math.max( 1 + Math.sin( currentTime / 400 ), 0 ), 1 );
+
+                    // Restore emissive intensity to 1.
+                    window.virtual_office.scene_objects.blog_sign.material.emissiveIntensity = targetEmissiveIntensity;
+
+                }
+
+                fadeVolume( window.virtual_office.scene_objects.blogLightBox, blogHovered, volumeWhite, volumePink );
+            }
+
+            if (
+                window.virtual_office.hovered &&
+                window.virtual_office.scene_objects.polaroids && window.virtual_office.scene_objects.polaroids.length == 14
+            ) {
                 // Rotate a polaroid and show it's title if hovered.
                 if ( window.virtual_office.hovered.name == 'polaroid' ) {
                     let polaroidImage = window.virtual_office.hovered.getObjectByName( 'polaroid_image' );
@@ -144,32 +188,6 @@ function updateBlog( ) {
                     }
                 } );
 
-                // Run blog sign update if the sign or cork board are hovered.
-                const blogHovered = window.virtual_office.hovered.name == 'blog_sign'
-                    || window.virtual_office.hovered.name == 'corkboardMesh'
-                    || window.virtual_office.hovered.name == 'corkBoard'
-                    || ( window.virtual_office.hovered.parent && window.virtual_office.hovered.parent.name == 'corkboardMesh' );
-
-                if ( blogHovered ) {
-
-                    // Update emissive color to white.
-                    interpolateRgbProperty( window.virtual_office.scene_objects.blog_sign.material.emissive, 0xFFFFFF, { r: 255, g: 255, b: 255 } );
-
-                    // Drop emissive intensity to half for the super bright white.
-                    window.virtual_office.scene_objects.blog_sign.material.emissiveIntensity = interpolateFloatProperty( window.virtual_office.scene_objects.blog_sign.material.emissiveIntensity, 0.5 );
-                }
-                else {
-                    // Return to original color.
-                    interpolateRgbProperty( window.virtual_office.scene_objects.blog_sign.material.emissive, 0xDA68C5, { r: 218, g: 104, b: 197 } );
-
-                    let targetEmissiveIntensity = Math.min( Math.max( 1 + Math.sin( currentTime / 400 ), 0 ), 1 );
-
-                    // Restore emissive intensity to 1.
-                    window.virtual_office.scene_objects.blog_sign.material.emissiveIntensity = targetEmissiveIntensity;
-
-                }
-
-                fadeVolume( window.virtual_office.scene_objects.blogLightBox, blogHovered, volumeWhite, volumePink );
             }
         }
     }
@@ -180,8 +198,9 @@ function updateSigns() {
     return {
         update: ( currentTime ) => {
 
+            const subject = hoverSubject();
+
             if (
-                window.virtual_office.hovered &&
                 window.virtual_office.scene_objects.neon_sign &&
                 window.virtual_office.scene_objects.desk_labels && window.virtual_office.scene_objects.desk_labels.length == 4 &&
                 window.virtual_office.scene_objects.deskGroup && window.virtual_office.scene_objects.deskGroup.children.length == 12
@@ -189,7 +208,7 @@ function updateSigns() {
 
 
                 // Run neon sign update if the TV or neon sign are being hovered.
-                const tvHovered = window.virtual_office.hovered.name == 'neon_sign' || window.virtual_office.hovered.name == 'tv' || window.virtual_office.hovered.name == 'tvWebGL';
+                const tvHovered = !!( subject && ( subject.name == 'neon_sign' || subject.name == 'tv' || subject.name == 'tvWebGL' ) );
 
                 if ( tvHovered ) {
 
@@ -214,9 +233,9 @@ function updateSigns() {
 
                 // Update each desk and desk item as needed
                 window.virtual_office.scene_objects.deskGroup.children.forEach( ( desk ) => {
-                    const isHovered = window.virtual_office.hovered &&
-                        ( window.virtual_office.hovered.name == 'screen' || window.virtual_office.hovered.name == 'desk_part' || window.virtual_office.hovered.name == 'desk_label' ) &&
-                        ( window.virtual_office.hovered.parent.uuid == desk.uuid );
+                    const isHovered = !!( subject &&
+                        ( subject.name == 'screen' || subject.name == 'desk_part' || subject.name == 'desk_label' ) &&
+                        subject.parent && ( subject.parent.uuid == desk.uuid ) );
 
                     desk.children.forEach( ( desk_item ) => {
 

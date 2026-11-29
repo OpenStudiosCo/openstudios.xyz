@@ -307,10 +307,14 @@ function resetCameraPosition( cameraDefaultPosition ) {
   .onUpdate(() => {
     window.virtual_office.camera.updateProjectionMatrix();
   })
-  .onComplete(() => {
-    window.virtual_office.moving = false;
-    document.dispatchEvent( new CustomEvent( 'office-view-changed' ) );
-    if ( firstTime ) {
+    .onComplete(() => {
+      window.virtual_office.moving = false;
+      if ( window.virtual_office.effectHoverRelease == 'return' ) {
+        window.virtual_office.effectHover = null;
+        window.virtual_office.effectHoverRelease = null;
+      }
+      document.dispatchEvent( new CustomEvent( 'office-view-changed' ) );
+      if ( firstTime ) {
       firstTime = false;
       if (window.matrix_scene.type == 'button') {
         document.title = 'Open Studios | Perth, Western Australia';

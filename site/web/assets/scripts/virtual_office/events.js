@@ -237,6 +237,8 @@ export function activatePortraits() {
 
   window.virtual_office.moving = true;
   window.virtual_office.selected = window.virtual_office.scene_objects.portraits;
+  const cat = window.virtual_office.scene_objects.cat && window.virtual_office.scene_objects.cat.getObjectByName( 'cat' );
+  holdEffectHover( cat, 'return' );
   notifyOfficeView();
 
   let [ targetPosition, targetRotation ] = window.virtual_office.scene_objects.portraits.getViewingCoords();
@@ -303,12 +305,14 @@ export function activateBlog() {
 
   window.virtual_office.moving = true;
   window.virtual_office.selected = window.virtual_office.scene_objects.blogWall;
+  holdEffectHover( window.virtual_office.scene_objects.blogWall.getObjectByName( 'corkboardMesh' ), 'arrive' );
   notifyOfficeView();
 
   let [ targetPosition, targetRotation ] = window.virtual_office.scene_objects.blogWall.getViewingCoords();
 
   window.virtual_office.tweens.rotateCamera.to( { x: targetRotation.x, y: targetRotation.y, z: targetRotation.z }, 1000 ).start();
   window.virtual_office.tweens.moveCamera.to( targetPosition, 1000 ).onComplete( () => {
+    clearEffectHover( 'arrive' );
     document.getElementById( 'exitSign' ).style.display = 'block';
     window.virtual_office.state.pointerDown = false;
     document.title = 'Blog | Open Studios | Perth, Western Australia';
@@ -333,6 +337,7 @@ export function activateScreen( screen ) {
 
   window.virtual_office.moving = true;
   window.virtual_office.selected = screen;
+  holdEffectHover( screen.getObjectByName( 'screen' ) || screen.getObjectByName( 'tv' ), 'return' );
   notifyOfficeView();
 
   let [ targetPosition, targetRotation ] = screen.webGLScreen.getViewingCoords();
@@ -417,6 +422,18 @@ export function handleExitSign() {
 
 function notifyOfficeView() {
   document.dispatchEvent( new CustomEvent( 'office-view-changed' ) );
+}
+
+function holdEffectHover( object, release ) {
+  window.virtual_office.effectHover = object || null;
+  window.virtual_office.effectHoverRelease = object ? release : null;
+}
+
+function clearEffectHover( release ) {
+  if ( window.virtual_office.effectHoverRelease == release ) {
+    window.virtual_office.effectHover = null;
+    window.virtual_office.effectHoverRelease = null;
+  }
 }
 
 function setFallbackHidden( hidden ) {
