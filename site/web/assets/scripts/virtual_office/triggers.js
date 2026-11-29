@@ -208,6 +208,42 @@ function updateSigns() {
 
                         }
 
+                        if ( desk_item.name == "ceilLightCone" ) {
+
+                            const hoverOpacity = window.virtual_office.fast ? 0.85 : 0.32;
+                            const targetOpacity = isHovered ? hoverOpacity : 0;
+
+                            if ( targetOpacity > 0 ) {
+                                desk_item.visible = true;
+                            }
+
+                            let opacity = 0;
+
+                            desk_item.traverse( ( child ) => {
+
+                                if ( !child.material || !child.material.uniforms ) return;
+
+                                child.material.uniforms.uOpacity.value = interpolateFloatProperty(
+                                    child.material.uniforms.uOpacity.value,
+                                    targetOpacity
+                                );
+                                opacity = child.material.uniforms.uOpacity.value;
+
+                                if ( isHovered ) {
+                                    interpolateRgbProperty( child.material.uniforms.uColor.value, 0xFFFFFF, { r: 255, g: 255, b: 255 } );
+                                }
+                                else {
+                                    interpolateRgbProperty( child.material.uniforms.uColor.value, 0x00EEff, { r: 0, g: 238, b: 255 } );
+                                }
+
+                            } );
+
+                            if ( opacity <= 0.001 ) {
+                                desk_item.visible = false;
+                            }
+
+                        }
+
                         if ( desk_item.name == "ceilLightMesh2" ) {
 
                             desk_item.children.forEach( ( child ) => {

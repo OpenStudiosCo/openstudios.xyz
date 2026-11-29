@@ -467,7 +467,127 @@ async function createDesk( i ) {
 
   deskGroup.add( lightActual );
 
+  // Soft cone of light from the shade opening down onto the desktop.
+  // Reads the hover state when bloom is off.
+  deskGroup.add( createDeskLightCone() );
+
   return deskGroup;
+}
+
+// Sized in desk-local units (the desk group is scaled later).
+// Apex sits in the shade opening; the pool rests just above the desktop.
+const deskLightConeApexY = 2.15;
+const deskLightConeBaseY = 0.36;
+const deskLightConeRadius = 0.62;
+
+let deskLightConeGeometry;
+let deskLightPoolGeometry;
+
+const deskLightVertexShader = `
+  varying vec2 vUv;
+  varying vec3 vNormalW;
+  varying vec3 vViewDir;
+
+  void main() {
+    vUv = uv;
+    vec4 worldPos = modelMatrix * vec4( position, 1.0 );
+    vNormalW = normalize( mat3( modelMatrix ) * normal );
+    vViewDir = cameraPosition - worldPos.xyz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+  }
+`;
+
+// Cone uv.y is 1 at the lamp and 0 where the beam meets the desk.
+const deskLightConeFragmentShader = `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+
+  varying vec2 vUv;
+  varying vec3 vNormalW;
+  varying vec3 vViewDir;
+
+  void main() {
+    float along = clamp( vUv.y, 0.0, 1.0 );
+    float facing = abs( dot( normalize( vNormalW ), normalize( vViewDir ) ) );
+    // Fade the silhouette so the two sides overlap into a soft cone, not a hard triangle.
+    float beam = mix( 0.18, 0.4, pow( along, 0.7 ) );
+    float alpha = beam * smoothstep( 0.0, 0.4, facing ) * uOpacity;
+    if ( alpha < 0.004 ) discard;
+    gl_FragColor = vec4( uColor, alpha );
+  }
+`;
+
+// Radial falloff across the desktop, bright in the middle.
+const deskLightPoolFragmentShader = `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+
+  varying vec2 vUv;
+
+  void main() {
+    float radial = clamp( length( vUv - vec2( 0.5 ) ) * 2.0, 0.0, 1.0 );
+    float alpha = pow( 1.0 - radial, 1.8 ) * uOpacity * 0.7;
+    if ( alpha < 0.004 ) discard;
+    gl_FragColor = vec4( uColor, alpha );
+  }
+`;
+
+function createDeskLightMaterial( fragmentShader ) {
+  return new THREE.ShaderMaterial( {
+    uniforms: {
+      uColor: { value: new THREE.Color( 0x00EEff ) },
+      uOpacity: { value: 0 }
+    },
+    vertexShader: deskLightVertexShader,
+    fragmentShader: fragmentShader,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false
+  } );
+}
+
+/**
+ * Cone of light under an overhead desk lamp, plus the pool it casts on the desk.
+ * Opacity and colour are driven from the desk hover update.
+ *
+ * @returns { THREE.Group }
+ */
+function createDeskLightCone() {
+  const height = deskLightConeApexY - deskLightConeBaseY;
+
+  if ( !deskLightConeGeometry ) {
+    deskLightConeGeometry = new THREE.ConeGeometry( deskLightConeRadius, height, 48, 1, true );
+    deskLightConeGeometry.translate( 0, ( deskLightConeApexY + deskLightConeBaseY ) / 2, 0 );
+
+    deskLightPoolGeometry = new THREE.CircleGeometry( deskLightConeRadius, 48 );
+    deskLightPoolGeometry.rotateX( - Math.PI / 2 );
+  }
+
+  const ignoreRaycast = function () {};
+
+  const cone = new THREE.Mesh( deskLightConeGeometry, createDeskLightMaterial( deskLightConeFragmentShader ) );
+  cone.castShadow = false;
+  cone.receiveShadow = false;
+  cone.renderOrder = 5;
+  cone.raycast = ignoreRaycast;
+
+  const pool = new THREE.Mesh( deskLightPoolGeometry, createDeskLightMaterial( deskLightPoolFragmentShader ) );
+  pool.position.y = deskLightConeBaseY;
+  pool.castShadow = false;
+  pool.receiveShadow = false;
+  pool.renderOrder = 6;
+  pool.raycast = ignoreRaycast;
+
+  const group = new THREE.Group();
+  group.name = "ceilLightCone";
+  group.add( cone );
+  group.add( pool );
+  group.visible = false;
+  group.raycast = ignoreRaycast;
+
+  return group;
 }
 
 
