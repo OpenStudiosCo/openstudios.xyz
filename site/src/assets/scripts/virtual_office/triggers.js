@@ -20,6 +20,44 @@ export function updateTriggers( currentTime ) {
 
 const tolerance = 0.001;
 
+const volumeWhite = { hex: 0xFFFFFF, rgb: { r: 255, g: 255, b: 255 } };
+const volumeCyan = { hex: 0x00EEff, rgb: { r: 0, g: 238, b: 255 } };
+const volumePink = { hex: 0xDA68C5, rgb: { r: 218, g: 104, b: 197 } };
+
+function fadeVolume( volume, isHovered, active, idle, hoverOpacity ) {
+    if ( !volume ) return;
+
+    if ( hoverOpacity == null ) {
+        hoverOpacity = window.virtual_office.fast ? 0.85 : 0.32;
+    }
+    const targetOpacity = isHovered ? hoverOpacity : 0;
+
+    if ( targetOpacity > 0 ) {
+        volume.visible = true;
+    }
+
+    let opacity = 0;
+
+    volume.traverse( ( child ) => {
+
+        if ( !child.material || !child.material.uniforms || !child.material.uniforms.uOpacity ) return;
+
+        child.material.uniforms.uOpacity.value = interpolateFloatProperty(
+            child.material.uniforms.uOpacity.value,
+            targetOpacity
+        );
+        opacity = child.material.uniforms.uOpacity.value;
+
+        const color = isHovered ? active : idle;
+        interpolateRgbProperty( child.material.uniforms.uColor.value, color.hex, color.rgb );
+
+    } );
+
+    if ( opacity <= 0.001 ) {
+        volume.visible = false;
+    }
+}
+
 // Updates polaroids on the blog wall / cork board / bulletin board.
 function updateBlog( ) {
     return {
@@ -107,9 +145,12 @@ function updateBlog( ) {
                 } );
 
                 // Run blog sign update if the sign or cork board are hovered.
-                if (
-                    ( window.virtual_office.hovered.name == 'blog_sign' || window.virtual_office.hovered.name == 'corkboardMesh' )
-                ) {
+                const blogHovered = window.virtual_office.hovered.name == 'blog_sign'
+                    || window.virtual_office.hovered.name == 'corkboardMesh'
+                    || window.virtual_office.hovered.name == 'corkBoard'
+                    || ( window.virtual_office.hovered.parent && window.virtual_office.hovered.parent.name == 'corkboardMesh' );
+
+                if ( blogHovered ) {
 
                     // Update emissive color to white.
                     interpolateRgbProperty( window.virtual_office.scene_objects.blog_sign.material.emissive, 0xFFFFFF, { r: 255, g: 255, b: 255 } );
@@ -127,6 +168,8 @@ function updateBlog( ) {
                     window.virtual_office.scene_objects.blog_sign.material.emissiveIntensity = targetEmissiveIntensity;
 
                 }
+
+                fadeVolume( window.virtual_office.scene_objects.blogLightBox, blogHovered, volumeWhite, volumePink );
             }
         }
     }
@@ -146,9 +189,9 @@ function updateSigns() {
 
 
                 // Run neon sign update if the TV or neon sign are being hovered.
-                if (
-                    ( window.virtual_office.hovered.name == 'neon_sign' || window.virtual_office.hovered.name == 'tv' )
-                ) {
+                const tvHovered = window.virtual_office.hovered.name == 'neon_sign' || window.virtual_office.hovered.name == 'tv' || window.virtual_office.hovered.name == 'tvWebGL';
+
+                if ( tvHovered ) {
 
                     // Update emissive color to white.
                     interpolateRgbProperty( window.virtual_office.scene_objects.neon_sign.material.emissive, 0xFFFFFF, { r: 255, g: 255, b: 255 } );
@@ -166,6 +209,8 @@ function updateSigns() {
                     window.virtual_office.scene_objects.neon_sign.material.emissiveIntensity = targetEmissiveIntensity;
 
                 }
+
+                fadeVolume( window.virtual_office.scene_objects.tvLightBox, tvHovered, volumeWhite, volumePink );
 
                 // Update each desk and desk item as needed
                 window.virtual_office.scene_objects.deskGroup.children.forEach( ( desk ) => {
@@ -209,39 +254,7 @@ function updateSigns() {
                         }
 
                         if ( desk_item.name == "ceilLightCone" ) {
-
-                            const hoverOpacity = window.virtual_office.fast ? 0.85 : 0.32;
-                            const targetOpacity = isHovered ? hoverOpacity : 0;
-
-                            if ( targetOpacity > 0 ) {
-                                desk_item.visible = true;
-                            }
-
-                            let opacity = 0;
-
-                            desk_item.traverse( ( child ) => {
-
-                                if ( !child.material || !child.material.uniforms ) return;
-
-                                child.material.uniforms.uOpacity.value = interpolateFloatProperty(
-                                    child.material.uniforms.uOpacity.value,
-                                    targetOpacity
-                                );
-                                opacity = child.material.uniforms.uOpacity.value;
-
-                                if ( isHovered ) {
-                                    interpolateRgbProperty( child.material.uniforms.uColor.value, 0xFFFFFF, { r: 255, g: 255, b: 255 } );
-                                }
-                                else {
-                                    interpolateRgbProperty( child.material.uniforms.uColor.value, 0x00EEff, { r: 0, g: 238, b: 255 } );
-                                }
-
-                            } );
-
-                            if ( opacity <= 0.001 ) {
-                                desk_item.visible = false;
-                            }
-
+                            fadeVolume( desk_item, isHovered, volumeWhite, volumeCyan, window.virtual_office.fast ? 0.425 : 0.16 );
                         }
 
                         if ( desk_item.name == "ceilLightMesh2" ) {

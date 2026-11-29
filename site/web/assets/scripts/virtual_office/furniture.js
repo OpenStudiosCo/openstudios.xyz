@@ -36,6 +36,11 @@ export async function setupBackwall() {
   screen.name = "tv";
   wallGroup.add( screen );
 
+  const tvLightBox = createEdgeLightBox( 20.8, 11.7, 16, 2 );
+  tvLightBox.position.z = 0.02;
+  screen.add( tvLightBox );
+  window.virtual_office.scene_objects.tvLightBox = tvLightBox;
+
   wallGroup.name = "backWall";
   wallGroup.webGLScreen = window.virtual_office.scene_objects.tvWebGL;
 
@@ -475,10 +480,10 @@ async function createDesk( i ) {
 }
 
 // Sized in desk-local units (the desk group is scaled later).
-// Apex sits in the shade opening; the pool rests just above the desktop.
+// Apex sits in the shade. The base and pool land on the floor.
 const deskLightConeApexY = 2.15;
-const deskLightConeBaseY = 0.36;
-const deskLightConeRadius = 0.62;
+const deskLightConeBaseY = -0.45;
+const deskLightConeRadius = 0.9;
 
 let deskLightConeGeometry;
 let deskLightPoolGeometry;
@@ -497,7 +502,7 @@ const deskLightVertexShader = `
   }
 `;
 
-// Cone uv.y is 1 at the lamp and 0 where the beam meets the desk.
+// Cone uv.y is 1 at the lamp and 0 at the floor.
 const deskLightConeFragmentShader = `
   uniform vec3 uColor;
   uniform float uOpacity;
@@ -517,7 +522,23 @@ const deskLightConeFragmentShader = `
   }
 `;
 
-// Radial falloff across the desktop, bright in the middle.
+// Solid where the box meets the source, fading to nothing at the larger open end.
+const deskLightBoxFragmentShader = `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+
+  varying vec2 vUv;
+
+  void main() {
+    float along = clamp( vUv.y, 0.0, 1.0 );
+    float beam = pow( along, 1.2 ) * 0.58;
+    float alpha = beam * uOpacity;
+    if ( alpha < 0.004 ) discard;
+    gl_FragColor = vec4( uColor, alpha );
+  }
+`;
+
+// Radial falloff across the floor, bright in the middle.
 const deskLightPoolFragmentShader = `
   uniform vec3 uColor;
   uniform float uOpacity;
@@ -549,7 +570,7 @@ function createDeskLightMaterial( fragmentShader ) {
 }
 
 /**
- * Cone of light under an overhead desk lamp, plus the pool it casts on the desk.
+ * Cone of light under an overhead desk lamp, continuing down to the floor.
  * Opacity and colour are driven from the desk hover update.
  *
  * @returns { THREE.Group }
@@ -584,6 +605,62 @@ function createDeskLightCone() {
   group.name = "ceilLightCone";
   group.add( cone );
   group.add( pool );
+  group.visible = false;
+  group.raycast = ignoreRaycast;
+
+  return group;
+}
+
+/**
+ * Open box of light extruded from a rectangle's edges.
+ * Local +Z points out from the surface. uv.y is 1 at the surface.
+ *
+ * @param { Number } width
+ * @param { Number } height
+ * @param { Number } depth
+ * @returns { THREE.Group }
+ */
+export function createEdgeLightBox( width, height, depth, flare = 1.5 ) {
+  const hw = width / 2;
+  const hh = height / 2;
+  // Open end is larger than the source so the volume reads as a cast.
+  const ow = hw * flare;
+  const oh = hh * flare;
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const indices = [];
+
+  // a,b sit on the surface (uv.y = 1). d,c are the outer edge (uv.y = 0).
+  function addWall( ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz ) {
+    const base = positions.length / 3;
+    positions.push( ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz );
+    for ( let i = 0; i < 4; i++ ) normals.push( nx, ny, nz );
+    uvs.push( 0, 1, 1, 1, 1, 0, 0, 0 );
+    indices.push( base, base + 1, base + 2, base, base + 2, base + 3 );
+  }
+
+  addWall( -hw, -hh, 0, -hw, hh, 0, -ow, oh, depth, -ow, -oh, depth, -1, 0, 0 );
+  addWall( hw, hh, 0, hw, -hh, 0, ow, -oh, depth, ow, oh, depth, 1, 0, 0 );
+  addWall( -hw, hh, 0, hw, hh, 0, ow, oh, depth, -ow, oh, depth, 0, 1, 0 );
+  addWall( hw, -hh, 0, -hw, -hh, 0, -ow, -oh, depth, ow, -oh, depth, 0, -1, 0 );
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute( 'position', new THREE.Float32BufferAttribute( positions, 3 ) );
+  geometry.setAttribute( 'normal', new THREE.Float32BufferAttribute( normals, 3 ) );
+  geometry.setAttribute( 'uv', new THREE.Float32BufferAttribute( uvs, 2 ) );
+  geometry.setIndex( indices );
+
+  const ignoreRaycast = function () {};
+  const mesh = new THREE.Mesh( geometry, createDeskLightMaterial( deskLightBoxFragmentShader ) );
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.renderOrder = 5;
+  mesh.raycast = ignoreRaycast;
+
+  const group = new THREE.Group();
+  group.name = "edgeLightBox";
+  group.add( mesh );
   group.visible = false;
   group.raycast = ignoreRaycast;
 

@@ -4,7 +4,7 @@ import { FontLoader } from 'three/addons/loaders/FontLoader.js'
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 
 import { getMeshWidth } from '../helpers.js';
-import { brightenMaterial, createNeonSign } from '../furniture.js';
+import { brightenMaterial, createNeonSign, createEdgeLightBox } from '../furniture.js';
 
 /**
  * Create a bulletin board with polaroids.
@@ -30,6 +30,11 @@ export async function setupCorkBoard() {
     corkBoardMesh.name = "corkboardMesh";
     var corkBoard = new THREE.Object3D();
     corkBoard.add( corkBoardMesh );
+
+    const blogLightBox = createEdgeLightBox( 16.4, 9.4, 8 );
+    blogLightBox.position.z = 0.08;
+    corkBoardMesh.add( blogLightBox );
+    window.virtual_office.scene_objects.blogLightBox = blogLightBox;
 
     let woodUrl = '/assets/textures/wood.jpg';
 
