@@ -10,6 +10,8 @@ export function setupTriggers() {
     window.virtual_office.triggers.updateSigns = updateSigns();
 
     window.virtual_office.triggers.updateBlog = updateBlog();
+
+    window.virtual_office.triggers.updateCat = updateCat();
 }
 
 export function updateTriggers( currentTime ) {
@@ -76,21 +78,6 @@ function updateBlog( ) {
     return {
         update: ( currentTime ) => {
             const subject = hoverSubject();
-            const catMesh = window.virtual_office.scene_objects.cat && ( window.virtual_office.scene_objects.cat.getObjectByName( 'cat' ) || window.virtual_office.scene_objects.cat.children[ 0 ] );
-
-            if ( catMesh && catMesh.material ) {
-                if ( subject && subject.name == 'cat' ) {
-                    if ( catMesh.material.emissiveIntensity < 0.25 ) {
-                        catMesh.material.emissiveIntensity += 0.25 / 15;
-                    }
-                }
-                else if ( catMesh.material.emissiveIntensity > 0.01 ) {
-                    catMesh.material.emissiveIntensity -= 0.5 / 30;
-                }
-                else {
-                    catMesh.material.emissiveIntensity = 0;
-                }
-            }
 
             if ( window.virtual_office.scene_objects.blog_sign ) {
                 const blogHovered = !viewingBlog() && subject && (
@@ -191,6 +178,30 @@ function updateBlog( ) {
             }
         }
     }
+}
+
+// Brights the cat when hovered (including sticky effectHover during portraits travel).
+function updateCat() {
+    return {
+        update: () => {
+            const subject = hoverSubject();
+            const catMesh = window.virtual_office.scene_objects.cat && ( window.virtual_office.scene_objects.cat.getObjectByName( 'cat' ) || window.virtual_office.scene_objects.cat.children[ 0 ] );
+
+            if ( catMesh && catMesh.material ) {
+                if ( subject && subject.name == 'cat' ) {
+                    if ( catMesh.material.emissiveIntensity < 0.25 ) {
+                        catMesh.material.emissiveIntensity += 0.25 / 15;
+                    }
+                }
+                else if ( catMesh.material.emissiveIntensity > 0.01 ) {
+                    catMesh.material.emissiveIntensity -= 0.5 / 30;
+                }
+                else {
+                    catMesh.material.emissiveIntensity = 0;
+                }
+            }
+        }
+    };
 }
 
 // Brights whatever desk sign is currently hovered over.
