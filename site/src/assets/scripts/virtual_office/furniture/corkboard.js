@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js'
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 
-import { getMeshWidth } from '../helpers.js';
-import { brightenMaterial, createNeonSign, createEdgeLightBox } from '../furniture.js';
+import { getMeshWidth, brightenMaterial } from '../helpers.js';
+import { createNeonSign, createEdgeLightBox } from './lights.js';
 
 /**
  * Create a bulletin board with polaroids.
