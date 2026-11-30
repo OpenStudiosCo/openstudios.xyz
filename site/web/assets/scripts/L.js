@@ -91,6 +91,7 @@ function _init( wait ) {
 				{ path: "/assets/scripts/virtual_office/events.js" },
 				{ path: "/assets/scripts/virtual_office/furniture.js" },
 				{ path: "/assets/scripts/virtual_office/furniture/corkboard.js" },
+				{ path: "/assets/scripts/virtual_office/furniture/lights.js" },
 				{ path: "/assets/scripts/virtual_office/helpers.js" },
 				{ path: "/assets/scripts/virtual_office/triggers.js" },
 				{ path: "/assets/scripts/virtual_office/tweens.js" },

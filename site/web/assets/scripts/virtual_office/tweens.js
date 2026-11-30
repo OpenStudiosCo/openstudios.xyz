@@ -309,6 +309,10 @@ function resetCameraPosition( cameraDefaultPosition ) {
   })
   .onComplete(() => {
     window.virtual_office.moving = false;
+    if ( window.virtual_office.effectHoverRelease == 'return' ) {
+      window.virtual_office.effectHover = null;
+      window.virtual_office.effectHoverRelease = null;
+    }
     document.dispatchEvent( new CustomEvent( 'office-view-changed' ) );
     if ( firstTime ) {
       firstTime = false;

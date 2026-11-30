@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js'
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+
+import { brightenMaterial } from './helpers.js';
+import { createNeonSign, createEdgeLightBox, createDeskCeilingLight } from './furniture/lights.js';
 
 /**
  * Setup Back Wall
@@ -36,6 +38,11 @@ export async function setupBackwall() {
   screen.name = "tv";
   wallGroup.add( screen );
 
+  const tvLightBox = createEdgeLightBox( 20.8, 11.7, 16, 2 );
+  tvLightBox.position.z = 0.02;
+  screen.add( tvLightBox );
+  window.virtual_office.scene_objects.tvLightBox = tvLightBox;
+
   wallGroup.name = "backWall";
   wallGroup.webGLScreen = window.virtual_office.scene_objects.tvWebGL;
 
@@ -67,77 +74,6 @@ export async function setupBackwall() {
   } );
 
   return wallGroup;
-}
-
-// Create the About Us neon sign.
-export function createNeonSign( text, callback ) {
-  const loader = new FontLoader();
-
-  loader.load( '/assets/fonts/Stigmature.json', ( font ) => {
-
-    const textGeometry = new TextGeometry( text, {
-      font: font,
-      size: 2.7,
-      depth: 0.15,
-      curveSegments: 4
-    } );
-
-    // Create the emissive material for the text
-    var textMaterial = new THREE.MeshPhongMaterial( { color: 0xffffff, emissive: 0xDA68C5, emissiveIntensity: 1 } );
-
-    // Create the "About Us" sign mesh
-    var signMesh = new THREE.Mesh( textGeometry, textMaterial );
-
-    const lightActual = new THREE.SpotLight( 0xDA68C5,
-      window.virtual_office.fast ?
-        window.virtual_office.settings.light.fast.neonSign.normal :
-        window.virtual_office.settings.light.highP.neonSign.normal
-    );
-    lightActual.intensity = Math.PI;
-    lightActual.position.set( 5.5, 0.25, 5 ); // Set the position of the light
-    lightActual.castShadow = true;
-
-    //Set up shadow properties for the light
-    // lightActual.shadow.mapSize.width = 32; // default
-    // lightActual.shadow.mapSize.height = 32; // default
-
-    if ( window.virtual_office.debug ) {
-      const helper = new THREE.CameraHelper( lightActual.shadow.camera );
-      window.virtual_office.scene.add( helper );
-      // Create a directional light helper
-      const lightHelper = new THREE.SpotLightHelper( lightActual, 5 ); // The second parameter is the size of the helper
-      window.virtual_office.scene.add( lightHelper );
-    }
-
-    signMesh.add( lightActual );
-
-    signMesh.layers.set( 11 );
-
-    // Add the sign to the scene
-    callback( signMesh );
-    window.virtual_office.loaders.stats.fonts.loaded++;
-  } );
-}
-
-export function brightenMaterial( material, amount ) {
-
-  if ( material.map ) {
-    // Increase the brightness of the texture
-    material.map.magFilter = THREE.LinearFilter; // Ensures smooth interpolation
-    material.map.needsUpdate = true; // Update the material
-  }
-
-  amount = window.virtual_office.fast ? amount / 4 : amount;
-
-  // Increase the brightness by adjusting the material color
-  const brightness = amount; // Increase the value to make it brighter
-  material.color.setRGB(
-    material.color.r * brightness,
-    material.color.g * brightness,
-    material.color.b * brightness
-  );
-
-  return material;
 }
 
 // Uses createDesk and arranges them in the room.
@@ -415,61 +351,10 @@ async function createDesk( i ) {
   };
   await createDeskLabel( i, deskLabelCallback, deskGroup );
 
-  await window.virtual_office.loaders.gtlf.load( '/assets/models/Ceiling Light.glb', async function ( glb ) {
-    let object = glb.scene.children[ 0 ];
-    object.scale.setScalar( 1 );
-    window.desk = object;
-    let amount = window.virtual_office.fast ? 120 : 60;
-
-    object.traverse( function ( child ) {
-
-      if ( child.isMesh ) {
-
-        child.castShadow = true;
-
-        brightenMaterial( child.material, amount );
-
-        if ( child.name == "CUBezierCurve006_3" ) {
-
-          // Create the overhead office light material
-          var lightMaterial = new THREE.MeshPhongMaterial( {
-            color: 0xffffff,
-            emissive: 0x00EEff,
-            emissiveIntensity: 1,
-            shininess: 200
-          } );
-
-          child.position.y = 0.05;
-
-          child.material = lightMaterial;
-
-          child.layers.set( 11 );
-        }
-
-      }
-
-    } );
-    object.position.set( 0, 2.5, 0 );
-    object.name = "ceilLightMesh2";
-    deskGroup.add( object );
-    window.virtual_office.loaders.stats.gtlf.loaded++;
-  } );
-
-  const lightActual = new THREE.SpotLight( 0x00EEff,
-    window.virtual_office.fast ?
-      window.virtual_office.settings.light.fast.desk.normal :
-      window.virtual_office.settings.light.highP.desk.normal
-  ); // Color: white
-  lightActual.castShadow = true;
-  lightActual.name = "ceilLightActual";
-
-  lightActual.target = screen;
-
-  deskGroup.add( lightActual );
+  await createDeskCeilingLight( deskGroup, screen );
 
   return deskGroup;
 }
-
 
 // Create the desks sign, i.e. "Projects"
 async function createDeskLabel( i, callback, deskGroup ) {
