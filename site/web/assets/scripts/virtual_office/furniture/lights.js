@@ -172,7 +172,7 @@ const deskLightBoxFragmentShader = `
 
   void main() {
     float along = clamp( vUv.y, 0.0, 1.0 );
-    float beam = pow( along, 1.2 ) * 0.58;
+    float beam = pow( along, 1.2 ) * 0.435;
     float alpha = beam * uOpacity;
     if ( alpha < 0.004 ) discard;
     gl_FragColor = vec4( uColor, alpha );
